@@ -9,6 +9,7 @@
   --violet: #5a4d9b;
   --violet-soft: #b9b0e0;
   --lime: #d9e24a;
+  --lime-soft: #eef2b8;
   --green: #2f5a3a;
   --dot: #9b988f;
   --ch1: #c9a24a;
@@ -268,6 +269,9 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 0 0 24px; }
 .footer { background: var(--ink); color: #8a8a8a; padding: 28px var(--gutter) calc(28px + env(safe-area-inset-bottom)); font-size: 12px; }
 .footer p { max-width: var(--maxw); margin: 0 auto 10px; }
 .footer-logo { color: #fff; font-weight: 700; font-size: 15px; letter-spacing: 0.02em; }
+.footer-contact { margin-top: 14px !important; }
+.footer-contact a { color: #bdbdbd; text-decoration: none; }
+.footer-contact a:hover { color: #fff; text-decoration: underline; }
 
 /* ───────── SHEET ───────── */
 .sheet-wrap { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
@@ -350,6 +354,12 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 0 0 24px; }
 .docent-head h3 { margin: 0; font-size: 13px; font-weight: 900; letter-spacing: 0.08em; color: var(--ink-2); }
 .listen { padding: 6px 12px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 700; }
 .listen.on { background: var(--lime); color: var(--ink); }
+.docent-ctrl { display: flex; align-items: center; gap: 6px; }
+.rate { min-width: 48px; padding: 6px 10px; border-radius: 999px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rate:active, .listen:active { transform: scale(0.96); }
+/* 읽는 문단 강조 (tokyo_orsay와 같은 방식: 연한 배경 + 좌우 여백) */
+.docent p, .look li { transition: background-color .25s, box-shadow .25s; border-radius: 4px; scroll-margin: 80px 0; }
+.docent p.speaking, .look li.speaking { background: var(--lime-soft); box-shadow: -6px 0 0 var(--lime-soft), 6px 0 0 var(--lime-soft); }
 .docent p { margin: 10px 0 0; font-family: var(--font-serif); font-size: 15px; line-height: 1.9; word-break: keep-all; }
 .look { margin-top: 16px; padding-top: 12px; border-top: 1.5px dotted var(--dot); }
 .look h4 { margin: 0 0 6px; font-size: 13px; font-weight: 900; color: var(--violet); }

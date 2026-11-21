@@ -268,6 +268,13 @@ export default function Catalogue({ images }: { images: Record<number, string> }
           명칭은 일본어·영어 원제를 참고하세요.
         </p>
         <p className="footer-logo">cincinnati ✻ art museum</p>
+        <p className="footer-contact">
+          <a href="mailto:info@artfrnd.com">info@artfrnd.com</a>
+          <span aria-hidden="true"> · </span>
+          <a href="https://artfrnd.com/" target="_blank" rel="noreferrer">
+            artfrnd.com
+          </a>
+        </p>
       </footer>
 
       {!openWork && !mapOpen && (

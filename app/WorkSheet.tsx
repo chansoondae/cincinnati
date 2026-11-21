@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { chapters, sections, type Work } from "./data";
+import { RATES, docentChunks, pickKoreanVoice } from "./speech";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -186,56 +187,139 @@ const COPYRIGHTED = new Set([
   "Hans (Jean) Arp", "Marie Laurencin", "Marino Marini", "Oskar Kokoschka", "Jean Metzinger", "Lotte Laserstein",
 ]);
 
+const RATE_KEY = "docent-rate";
+
+function loadRate(): number {
+  try {
+    const v = Number(localStorage.getItem(RATE_KEY));
+    return (RATES as readonly number[]).includes(v) ? v : 1;
+  } catch {
+    return 1;
+  }
+}
+
 function DocentBlock({ w }: { w: Work }) {
-  const [speaking, setSpeaking] = useState(false);
   const [canSpeak, setCanSpeak] = useState(false);
+  const [activeKey, setActiveKey] = useState<string | null>(null); // 지금 읽는 문단 (null = 정지)
+  const [rate, setRate] = useState(1);
+  const runId = useRef(0); // 정지·재시작 시 이전 재생의 콜백을 무시하기 위한 토큰
+  const current = useRef<SpeechSynthesisUtterance | null>(null); // GC로 onend가 사라지는 크롬 버그 방지
+  const voice = useRef<SpeechSynthesisVoice | undefined>(undefined);
+  const index = useRef(0); // 지금 읽는 문장 위치 (속도 변경 시 이어 읽기용)
+  const rootRef = useRef<HTMLElement>(null);
+  const chunks = useMemo(() => docentChunks(w), [w]);
+  const speaking = activeKey !== null;
 
   useEffect(() => {
-    setCanSpeak(typeof window !== "undefined" && "speechSynthesis" in window);
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    setCanSpeak(true);
+    setRate(loadRate());
+    const synth = window.speechSynthesis;
+    const loadVoice = () => (voice.current = pickKoreanVoice(synth.getVoices()));
+    loadVoice(); // 크롬은 음성 목록을 비동기로 불러오므로 voiceschanged 때 다시 고름
+    synth.addEventListener?.("voiceschanged", loadVoice);
     return () => {
+      runId.current++;
+      synth.removeEventListener?.("voiceschanged", loadVoice);
       try {
-        window.speechSynthesis?.cancel();
+        synth.cancel();
       } catch {}
     };
   }, []);
 
-  const toggle = () => {
-    const synth = window.speechSynthesis;
-    if (speaking) {
-      synth.cancel();
-      setSpeaking(false);
-      return;
-    }
-    synth.cancel();
-    const text = [`${w.no}번. ${w.artistKo}, ${w.titleKo}.`, ...w.docent.script, "이렇게 보세요.", ...w.docent.look].join(" ");
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "ko-KR";
-    u.rate = 1;
-    const ko = synth.getVoices().find((v) => v.lang.startsWith("ko"));
-    if (ko) u.voice = ko;
-    u.onend = u.onerror = () => setSpeaking(false);
-    synth.speak(u);
-    setSpeaking(true);
+  // 읽고 있는 문단이 화면 밖이면 부드럽게 따라감
+  useEffect(() => {
+    if (!activeKey || activeKey === "title") return;
+    const el = rootRef.current?.querySelector<HTMLElement>(`[data-k="${activeKey}"]`);
+    el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [activeKey]);
+
+  const stop = () => {
+    runId.current++;
+    current.current = null;
+    window.speechSynthesis.cancel();
+    setActiveKey(null);
   };
 
+  const play = (from: number, r: number) => {
+    const synth = window.speechSynthesis;
+    const id = ++runId.current;
+    synth.cancel();
+    synth.resume(); // 일부 브라우저에서 일시정지 상태로 굳는 문제 방지
+    if (!voice.current) voice.current = pickKoreanVoice(synth.getVoices());
+
+    const speakAt = (i: number) => {
+      if (id !== runId.current) return;
+      if (i >= chunks.length) {
+        current.current = null;
+        index.current = 0;
+        setActiveKey(null);
+        return;
+      }
+      index.current = i;
+      const u = new SpeechSynthesisUtterance(chunks[i].text);
+      u.lang = "ko-KR";
+      u.rate = r;
+      if (voice.current) u.voice = voice.current;
+      u.onstart = () => id === runId.current && setActiveKey(chunks[i].key);
+      u.onend = () => speakAt(i + 1);
+      u.onerror = (e) => {
+        if (id !== runId.current) return;
+        if (e.error === "interrupted" || e.error === "canceled") return; // 다른 재생이 끼어듦
+        // 문장 하나만 실패한 경우는 건너뛰고, 엔진 자체를 못 쓰는 경우는 멈춤
+        if (e.error === "synthesis-failed" || e.error === "text-too-long") speakAt(i + 1);
+        else stop();
+      };
+      current.current = u;
+      synth.speak(u);
+    };
+
+    setActiveKey(chunks[from].key); // onstart가 늦게 오는 기기에서도 바로 반응하도록
+    speakAt(from);
+  };
+
+  const toggle = () => (speaking ? stop() : play(0, rate));
+
+  const cycleRate = () => {
+    const next = RATES[(RATES.indexOf(rate as (typeof RATES)[number]) + 1) % RATES.length];
+    setRate(next);
+    try {
+      localStorage.setItem(RATE_KEY, String(next));
+    } catch {}
+    if (speaking) play(index.current, next); // 읽던 문장부터 새 속도로 이어 읽기
+  };
+
+  const cls = (k: string) => (activeKey === k ? "speaking" : undefined);
+
   return (
-    <section className={`docent ${w.highlight ? "hl" : ""}`} aria-label="도슨트 해설">
+    <section ref={rootRef} className={`docent ${w.highlight ? "hl" : ""}`} aria-label="도슨트 해설">
       <div className="docent-head">
         <h3>도슨트</h3>
         {canSpeak && (
-          <button className={`listen ${speaking ? "on" : ""}`} onClick={toggle} aria-pressed={speaking}>
-            {speaking ? "■ 정지" : "▶ 듣기"}
-          </button>
+          <div className="docent-ctrl">
+            <button className="rate" onClick={cycleRate} aria-label={`읽기 속도 ${rate}배, 눌러서 변경`}>
+              {rate}×
+            </button>
+            <button className={`listen ${speaking ? "on" : ""}`} onClick={toggle} aria-pressed={speaking}>
+              {speaking ? "■ 정지" : "▶ 듣기"}
+            </button>
+          </div>
         )}
       </div>
       {w.docent.script.map((p, i) => (
-        <p key={i}>{p}</p>
+        <p key={i} data-k={`s${i}`} className={cls(`s${i}`)}>
+          {p}
+        </p>
       ))}
       <div className="look">
-        <h4>이렇게 보세요</h4>
+        <h4 data-k="lookhead" className={cls("lookhead")}>
+          이렇게 보세요
+        </h4>
         <ul>
           {w.docent.look.map((l, i) => (
-            <li key={i}>{l}</li>
+            <li key={i} data-k={`l${i}`} className={cls(`l${i}`)}>
+              {l}
+            </li>
           ))}
         </ul>
       </div>
