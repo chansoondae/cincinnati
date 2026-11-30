@@ -38,8 +38,6 @@ export function docentChunks(w: { no: number; artistKo: string; titleKo: string;
   return out;
 }
 
-export const RATES = [1, 1.2, 0.85] as const;
-
 /** 자연스러운 고품질 한국어 음성을 우선 선택 */
 export function pickKoreanVoice(voices: SpeechSynthesisVoice[]) {
   const ko = voices.filter((v) => v.lang.replace("_", "-").toLowerCase().startsWith("ko"));

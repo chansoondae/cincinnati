@@ -1,8 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { chapters, exhibition, sections, works as baseWorks, type Work } from "./data";
 import FloorMapSheet from "./FloorMap";
+import OpenInBrowser, { detectBrowser, type BrowserEnv } from "./OpenInBrowser";
+import { DEFAULT_PREFS, applyFont, loadPrefs, savePrefs, type Prefs } from "./prefs";
+import Settings, { GearIcon } from "./Settings";
 import WorkSheet from "./WorkSheet";
 
 type Filter = "all" | "highlight";
@@ -21,6 +24,38 @@ export default function Catalogue({ images }: { images: Record<number, string> }
   const [openNo, setOpenNo] = useState<number | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [currentSec, setCurrentSec] = useState<string | null>(null);
+  const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  /** 앱 안 브라우저 등 기능이 모자란 브라우저: 기본 브라우저로 열지 묻는 가운데 창. ?inapp=1 이면 데스크톱에서도 미리 보기 */
+  const [browserEnv, setBrowserEnv] = useState<BrowserEnv | null>(null);
+  const [browserAsk, setBrowserAsk] = useState(false);
+
+  useEffect(() => {
+    setPrefs(loadPrefs());
+    const force = new URLSearchParams(location.search).has("inapp");
+    const env = detectBrowser() ?? (force ? { os: "ios" as const, app: "카카오톡", canOffline: false, canSpeak: true } : null);
+    if (!env) return;
+    setBrowserEnv(env);
+    let asked = false;
+    try {
+      asked = !!sessionStorage.getItem("cin-browser-ask");
+    } catch {}
+    if (asked && !force) return;
+    const id = setTimeout(() => setBrowserAsk(true), 300);
+    return () => clearTimeout(id);
+  }, []);
+  const closeBrowserAsk = useCallback(() => {
+    setBrowserAsk(false);
+    try {
+      sessionStorage.setItem("cin-browser-ask", "1");
+    } catch {}
+  }, []);
+  const changePrefs = (p: Prefs) => {
+    setPrefs(p);
+    savePrefs(p);
+    applyFont(p.font);
+  };
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
   // 안내도를 여는 순간, 목록에서 지금 보고 있는 섹션을 계산해 강조
   const openMap = () => {
@@ -111,6 +146,9 @@ export default function Catalogue({ images }: { images: Record<number, string> }
               aria-label="작품 검색"
             />
           </label>
+          <button className="tool-btn" onClick={() => setSettingsOpen(true)} aria-label="설정 (듣기 속도 · 글자 크기 · 오프라인 저장)" aria-haspopup="dialog">
+            <GearIcon size={20} />
+          </button>
         </div>
         <div className="toolbar-row chips">
           {chapters.map((c) => (
@@ -305,11 +343,30 @@ export default function Catalogue({ images }: { images: Record<number, string> }
       {openWork && (
         <WorkSheet
           work={openWork}
+          rate={prefs.rate}
+          autoNext={prefs.autoNext}
+          covered={settingsOpen}
+          prevNo={openIndex > 0 ? visible[openIndex - 1].no : undefined}
+          nextNo={openIndex >= 0 && openIndex < visible.length - 1 ? visible[openIndex + 1].no : undefined}
           onClose={() => setOpenNo(null)}
+          onSettings={() => setSettingsOpen(true)}
           onPrev={openIndex > 0 ? () => setOpenNo(visible[openIndex - 1].no) : undefined}
           onNext={openIndex >= 0 && openIndex < visible.length - 1 ? () => setOpenNo(visible[openIndex + 1].no) : undefined}
         />
       )}
+
+      {settingsOpen && (
+        <Settings
+          prefs={prefs}
+          onChange={changePrefs}
+          images={images}
+          env={browserEnv}
+          onBrowser={() => setBrowserAsk(true)}
+          onClose={closeSettings}
+        />
+      )}
+
+      {browserAsk && browserEnv && <OpenInBrowser env={browserEnv} onClose={closeBrowserAsk} />}
     </>
   );
 }

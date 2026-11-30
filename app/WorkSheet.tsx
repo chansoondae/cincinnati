@@ -1,23 +1,42 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { chapters, sections, type Work } from "./data";
-import { RATES, docentChunks, pickKoreanVoice } from "./speech";
+import { docentChunks } from "./speech";
+import { GearIcon } from "./Settings";
+import { useSpeech } from "./useSpeech";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
 type Props = {
   work: Work;
+  rate: number;
+  autoNext: boolean;
+  prevNo?: number;
+  nextNo?: number;
   onClose: () => void;
   onPrev?: () => void;
   onNext?: () => void;
+  onSettings: () => void;
+  /** 설정 창이 위에 열려 있으면 키보드·스와이프를 받지 않음 */
+  covered: boolean;
 };
 
-export default function WorkSheet({ work: w, onClose, onPrev, onNext }: Props) {
+export default function WorkSheet({ work: w, rate, autoNext, prevNo, nextNo, onClose, onPrev, onNext, onSettings, covered }: Props) {
   const sec = sections.find((s) => s.id === w.section)!;
   const ch = chapters.find((c) => c.no === sec.chapter)!;
   const panelRef = useRef<HTMLDivElement>(null);
-  const touchX = useRef<number | null>(null);
+  const touchX = useRef<{ x: number; y: number } | null>(null);
+  const chunks = useMemo(() => docentChunks(w), [w]);
+  const pendingPlay = useRef(false);
+
+  const speech = useSpeech(() => {
+    // 해설이 끝남: 이어 듣기가 켜져 있으면 다음 작품으로 넘어가 이어서 읽음
+    if (autoNext && onNext) {
+      pendingPlay.current = true;
+      onNext();
+    }
+  });
 
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
@@ -34,10 +53,35 @@ export default function WorkSheet({ work: w, onClose, onPrev, onNext }: Props) {
     };
   }, [onClose, onPrev, onNext]);
 
+  /* 작품이 바뀌면: 맨 위로, 음성 정지 (이어 듣기로 넘어온 경우는 새 작품을 바로 읽음) */
   useEffect(() => {
     panelRef.current?.scrollTo({ top: 0 });
-    panelRef.current?.focus();
+    panelRef.current?.focus({ preventScroll: true });
+    if (pendingPlay.current) {
+      pendingPlay.current = false;
+      const id = setTimeout(() => speech.play(chunks, 0, rate), 400);
+      return () => clearTimeout(id);
+    }
+    speech.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [w.no]);
+
+  /* 듣는 중에 속도를 바꾸면 읽던 문장부터 새 속도로 */
+  const firstRate = useRef(true);
+  useEffect(() => {
+    if (firstRate.current) return void (firstRate.current = false);
+    if (speech.speaking) speech.play(chunks, speech.index.current, rate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rate]);
+
+  /* 읽고 있는 문단을 창 가운데로 */
+  useEffect(() => {
+    if (!speech.active || speech.active === "title") return;
+    panelRef.current?.querySelector<HTMLElement>(`[data-k="${speech.active}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [speech.active]);
+
+  const toggle = () => (speech.speaking ? speech.stop() : speech.play(chunks, 0, rate));
+  const progress = speech.pos ? ((speech.pos.i + 1) / speech.pos.n) * 100 : 0;
 
   return (
     <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label={`${w.no}번 ${w.titleKo}`}>
@@ -46,24 +90,40 @@ export default function WorkSheet({ work: w, onClose, onPrev, onNext }: Props) {
         className="sheet"
         ref={panelRef}
         tabIndex={-1}
-        onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
+        onTouchStart={(e) => (touchX.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
         onTouchEnd={(e) => {
-          if (touchX.current == null) return;
-          const dx = e.changedTouches[0].clientX - touchX.current;
+          if (!touchX.current || covered) return;
+          const dx = e.changedTouches[0].clientX - touchX.current.x;
+          const dy = e.changedTouches[0].clientY - touchX.current.y;
           touchX.current = null;
+          if (Math.abs(dy) > Math.abs(dx) * 0.7) return; // 세로 스크롤은 넘기기로 치지 않음
           if (dx > 70) onPrev?.();
           if (dx < -70) onNext?.();
         }}
       >
-        <div className="sheet-grip" aria-hidden />
-        <div className="sheet-head">
-          <span className="sheet-crumb">
-            {ch.no} {ch.ko} › {sec.ko} · <b>{sec.floor}</b>
-          </span>
-          <button className="sheet-close" onClick={onClose} aria-label="닫기">
-            ✕
-          </button>
-        </div>
+        {/* 머리: 스크롤해도 위에 고정 — 번호·제목 · 설정 · 닫기 */}
+        <header className="sheet-top">
+          <div className="sheet-grip" aria-hidden />
+          <div className="sheet-head">
+            <div className="sheet-head-text">
+              <span className="sheet-crumb">
+                {ch.no} {ch.ko} › {sec.ko} · <b>{sec.floor}</b>
+              </span>
+              <span className="sheet-head-title">
+                <em>{pad(w.no)}</em>
+                {w.titleKo}
+              </span>
+            </div>
+            <button className="sheet-icon" onClick={onSettings} aria-label="설정" aria-haspopup="dialog">
+              <GearIcon size={19} />
+            </button>
+            <button className="sheet-icon sheet-close" onClick={onClose} aria-label="닫기">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+                <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
+        </header>
 
         <ArtImage w={w} />
 
@@ -82,7 +142,36 @@ export default function WorkSheet({ work: w, onClose, onPrev, onNext }: Props) {
           <span>{w.artist}</span>
         </p>
 
-        <DocentBlock key={w.no} w={w} />
+        <section className={`docent ${w.highlight ? "hl" : ""} ${speech.speaking ? "reading" : ""}`} aria-label="도슨트 해설">
+          <div className="docent-head">
+            <h3>도슨트</h3>
+            {speech.speaking && speech.pos ? (
+              <span className="docent-now" aria-live="polite">
+                <i aria-hidden />
+                듣는 중 · {rate.toFixed(1)}×
+              </span>
+            ) : speech.supported ? (
+              <span className="docent-hint">아래 ▶ 버튼으로 들어 보세요</span>
+            ) : null}
+          </div>
+          {w.docent.script.map((p, i) => (
+            <p key={i} data-k={`s${i}`} className={speech.active === `s${i}` ? "speaking" : undefined}>
+              {p}
+            </p>
+          ))}
+          <div className="look">
+            <h4 data-k="lookhead" className={speech.active === "lookhead" ? "speaking" : undefined}>
+              이렇게 보세요
+            </h4>
+            <ul>
+              {w.docent.look.map((l, i) => (
+                <li key={i} data-k={`l${i}`} className={speech.active === `l${i}` ? "speaking" : undefined}>
+                  {l}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
 
         <dl className="sheet-facts">
           <div>
@@ -106,18 +195,64 @@ export default function WorkSheet({ work: w, onClose, onPrev, onNext }: Props) {
 
         <SizeCompare size={w.size} sculpture={w.size.split("×").length === 3} />
 
-        <div className="sheet-actions">
-          <button className="nav-btn" onClick={onPrev} disabled={!onPrev} aria-label="이전 작품">
-            ‹ 이전
-          </button>
-          <button className="nav-btn" onClick={onNext} disabled={!onNext} aria-label="다음 작품">
-            다음 ›
-          </button>
-        </div>
+        {/* 오디오 도슨트 플레이어: 이전 · 듣기 · 다음 (창 아래에 고정) */}
+        <nav className="dock" aria-label="오디오 도슨트">
+          <div className="dock-bar">
+            {speech.speaking && <i className="dock-prog" style={{ width: `${progress}%` }} aria-hidden />}
+            <button className="dock-side" onClick={onPrev} disabled={!onPrev} aria-label={prevNo ? `이전 작품 ${pad(prevNo)}` : "이전 작품"}>
+              <span className="ds-btn">
+                <SkipIcon dir="prev" />
+              </span>
+              <span className="ds-lbl">
+                이전 {prevNo && <em>{pad(prevNo)}</em>}
+              </span>
+            </button>
+            <button
+              className={`dock-play ${speech.speaking ? "on" : ""}`}
+              onClick={toggle}
+              disabled={!speech.supported}
+              aria-pressed={speech.speaking}
+              aria-label={speech.speaking ? "도슨트 멈추기" : "도슨트 듣기"}
+            >
+              <span className="disc">{speech.speaking ? <PauseIcon /> : <PlayIcon />}</span>
+              <span className="lbl">{!speech.supported ? "음성 미지원" : speech.speaking ? "멈추기" : "도슨트 듣기"}</span>
+            </button>
+            <button className="dock-side" onClick={onNext} disabled={!onNext} aria-label={nextNo ? `다음 작품 ${pad(nextNo)}` : "다음 작품"}>
+              <span className="ds-btn">
+                <SkipIcon dir="next" />
+              </span>
+              <span className="ds-lbl">
+                다음 {nextNo && <em>{pad(nextNo)}</em>}
+              </span>
+            </button>
+          </div>
+        </nav>
       </div>
     </div>
   );
 }
+
+/* 이전·다음 작품: 음악 플레이어의 ‘이전 곡/다음 곡’ 모양 (세모 + 막대). 이전은 좌우 반전 */
+const SkipIcon = ({ dir }: { dir: "prev" | "next" }) => (
+  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+    <g transform={dir === "prev" ? "matrix(-1 0 0 1 24 0)" : undefined}>
+      <path d="M5.8 6.6v10.8c0 .86.98 1.36 1.67.85l7.3-5.4c.57-.42.57-1.28 0-1.7l-7.3-5.4c-.69-.51-1.67-.01-1.67.85Z" fill="currentColor" />
+      <rect x="16" y="5.6" width="2.4" height="12.8" rx="1.2" fill="currentColor" />
+    </g>
+  </svg>
+);
+/* 재생 세모: 무게중심(12,12)이 원의 중심에 오도록 그림 */
+const PlayIcon = () => (
+  <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden>
+    <path d="M8.2 5.4 19.6 12 8.2 18.6Z" fill="currentColor" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />
+  </svg>
+);
+const PauseIcon = () => (
+  <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden>
+    <rect x="6.75" y="5" width="4" height="14" rx="1.6" fill="currentColor" />
+    <rect x="13.25" y="5" width="4" height="14" rx="1.6" fill="currentColor" />
+  </svg>
+);
 
 /** 키 170cm 사람과 작품 크기를 같은 축척으로 비교 */
 function SizeCompare({ size, sculpture }: { size: string; sculpture: boolean }) {
@@ -186,143 +321,3 @@ const COPYRIGHTED = new Set([
   "Pablo Picasso", "Marc Chagall", "Georges Braque", "Pierre Soulages", "Alberto Giacometti", "Georges Rouault",
   "Hans (Jean) Arp", "Marie Laurencin", "Marino Marini", "Oskar Kokoschka", "Jean Metzinger", "Lotte Laserstein",
 ]);
-
-const RATE_KEY = "docent-rate";
-
-function loadRate(): number {
-  try {
-    const v = Number(localStorage.getItem(RATE_KEY));
-    return (RATES as readonly number[]).includes(v) ? v : 1;
-  } catch {
-    return 1;
-  }
-}
-
-function DocentBlock({ w }: { w: Work }) {
-  const [canSpeak, setCanSpeak] = useState(false);
-  const [activeKey, setActiveKey] = useState<string | null>(null); // 지금 읽는 문단 (null = 정지)
-  const [rate, setRate] = useState(1);
-  const runId = useRef(0); // 정지·재시작 시 이전 재생의 콜백을 무시하기 위한 토큰
-  const current = useRef<SpeechSynthesisUtterance | null>(null); // GC로 onend가 사라지는 크롬 버그 방지
-  const voice = useRef<SpeechSynthesisVoice | undefined>(undefined);
-  const index = useRef(0); // 지금 읽는 문장 위치 (속도 변경 시 이어 읽기용)
-  const rootRef = useRef<HTMLElement>(null);
-  const chunks = useMemo(() => docentChunks(w), [w]);
-  const speaking = activeKey !== null;
-
-  useEffect(() => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    setCanSpeak(true);
-    setRate(loadRate());
-    const synth = window.speechSynthesis;
-    const loadVoice = () => (voice.current = pickKoreanVoice(synth.getVoices()));
-    loadVoice(); // 크롬은 음성 목록을 비동기로 불러오므로 voiceschanged 때 다시 고름
-    synth.addEventListener?.("voiceschanged", loadVoice);
-    return () => {
-      runId.current++;
-      synth.removeEventListener?.("voiceschanged", loadVoice);
-      try {
-        synth.cancel();
-      } catch {}
-    };
-  }, []);
-
-  // 읽고 있는 문단이 화면 밖이면 부드럽게 따라감
-  useEffect(() => {
-    if (!activeKey || activeKey === "title") return;
-    const el = rootRef.current?.querySelector<HTMLElement>(`[data-k="${activeKey}"]`);
-    el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [activeKey]);
-
-  const stop = () => {
-    runId.current++;
-    current.current = null;
-    window.speechSynthesis.cancel();
-    setActiveKey(null);
-  };
-
-  const play = (from: number, r: number) => {
-    const synth = window.speechSynthesis;
-    const id = ++runId.current;
-    synth.cancel();
-    synth.resume(); // 일부 브라우저에서 일시정지 상태로 굳는 문제 방지
-    if (!voice.current) voice.current = pickKoreanVoice(synth.getVoices());
-
-    const speakAt = (i: number) => {
-      if (id !== runId.current) return;
-      if (i >= chunks.length) {
-        current.current = null;
-        index.current = 0;
-        setActiveKey(null);
-        return;
-      }
-      index.current = i;
-      const u = new SpeechSynthesisUtterance(chunks[i].text);
-      u.lang = "ko-KR";
-      u.rate = r;
-      if (voice.current) u.voice = voice.current;
-      u.onstart = () => id === runId.current && setActiveKey(chunks[i].key);
-      u.onend = () => speakAt(i + 1);
-      u.onerror = (e) => {
-        if (id !== runId.current) return;
-        if (e.error === "interrupted" || e.error === "canceled") return; // 다른 재생이 끼어듦
-        // 문장 하나만 실패한 경우는 건너뛰고, 엔진 자체를 못 쓰는 경우는 멈춤
-        if (e.error === "synthesis-failed" || e.error === "text-too-long") speakAt(i + 1);
-        else stop();
-      };
-      current.current = u;
-      synth.speak(u);
-    };
-
-    setActiveKey(chunks[from].key); // onstart가 늦게 오는 기기에서도 바로 반응하도록
-    speakAt(from);
-  };
-
-  const toggle = () => (speaking ? stop() : play(0, rate));
-
-  const cycleRate = () => {
-    const next = RATES[(RATES.indexOf(rate as (typeof RATES)[number]) + 1) % RATES.length];
-    setRate(next);
-    try {
-      localStorage.setItem(RATE_KEY, String(next));
-    } catch {}
-    if (speaking) play(index.current, next); // 읽던 문장부터 새 속도로 이어 읽기
-  };
-
-  const cls = (k: string) => (activeKey === k ? "speaking" : undefined);
-
-  return (
-    <section ref={rootRef} className={`docent ${w.highlight ? "hl" : ""}`} aria-label="도슨트 해설">
-      <div className="docent-head">
-        <h3>도슨트</h3>
-        {canSpeak && (
-          <div className="docent-ctrl">
-            <button className="rate" onClick={cycleRate} aria-label={`읽기 속도 ${rate}배, 눌러서 변경`}>
-              {rate}×
-            </button>
-            <button className={`listen ${speaking ? "on" : ""}`} onClick={toggle} aria-pressed={speaking}>
-              {speaking ? "■ 정지" : "▶ 듣기"}
-            </button>
-          </div>
-        )}
-      </div>
-      {w.docent.script.map((p, i) => (
-        <p key={i} data-k={`s${i}`} className={cls(`s${i}`)}>
-          {p}
-        </p>
-      ))}
-      <div className="look">
-        <h4 data-k="lookhead" className={cls("lookhead")}>
-          이렇게 보세요
-        </h4>
-        <ul>
-          {w.docent.look.map((l, i) => (
-            <li key={i} data-k={`l${i}`} className={cls(`l${i}`)}>
-              {l}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
