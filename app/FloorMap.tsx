@@ -55,8 +55,10 @@ export default function FloorMapSheet({ current, onJump, onClose }: Props) {
           <h2 className="map-title">
             층별 안내도 <em>Floor Map</em>
           </h2>
-          <button className="sheet-close" onClick={onClose} aria-label="닫기">
-            ✕
+          <button className="sheet-icon sheet-close" onClick={onClose} aria-label="닫기">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+              <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+            </svg>
           </button>
         </div>
         <p className="map-lead">

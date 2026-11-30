@@ -57,6 +57,28 @@ export default function Catalogue({ images }: { images: Record<number, string> }
   };
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
+  /** 안내도 버튼: 아래로 읽어 내려가면 아이콘만 남기고, 위로 올리거나 맨 위·맨 아래에서는 펼침 */
+  const [fabMini, setFabMini] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY;
+        const atBottom = window.innerHeight + y >= document.documentElement.scrollHeight - 80;
+        if (y < 200 || atBottom) setFabMini(false);
+        else if (y > last + 8) setFabMini(true);
+        else if (y < last - 8) setFabMini(false);
+        if (Math.abs(y - last) > 8) last = y;
+        ticking = false;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   // 안내도를 여는 순간, 목록에서 지금 보고 있는 섹션을 계산해 강조
   const openMap = () => {
     let cur: string | null = null;
@@ -98,7 +120,7 @@ export default function Catalogue({ images }: { images: Record<number, string> }
             <img src="/img/poster.jpg" alt="신시내티 미술관전 포스터 — 빈센트 반 고흐 〈포플러 숲 속의 두 사람〉" />
             <figcaption>포스터 작품 · 빈센트 반 고흐 〈포플러 숲 속의 두 사람〉 1890</figcaption>
           </figure>
-          <div className="hero-text">
+          <div className="hero-head">
             <p className="hero-kicker">{exhibition.titleEn}</p>
             <h1>
               <span className="t1">신시내티</span>
@@ -108,6 +130,8 @@ export default function Catalogue({ images }: { images: Record<number, string> }
             <p className="hero-ja" lang="ja">
               {exhibition.titleJa} — {exhibition.subtitleJa}
             </p>
+          </div>
+          <div className="hero-meta">
             <div className="hero-date">
               <span className="yr">2026</span>
               <b>10.10</b>
@@ -151,12 +175,6 @@ export default function Catalogue({ images }: { images: Record<number, string> }
           </button>
         </div>
         <div className="toolbar-row chips">
-          {chapters.map((c) => (
-            <button key={c.no} className="chip chip-chapter" onClick={() => go(`ch-${c.no}`)}>
-              <b>{c.no}</b> {c.ko}
-            </button>
-          ))}
-          <span className="chip-sep" aria-hidden />
           {(
             [
               ["all", "전체"],
@@ -170,6 +188,12 @@ export default function Catalogue({ images }: { images: Record<number, string> }
               onClick={() => setFilter(f)}
             >
               {label}
+            </button>
+          ))}
+          <span className="chip-sep" aria-hidden />
+          {chapters.map((c) => (
+            <button key={c.no} className="chip chip-chapter" onClick={() => go(`ch-${c.no}`)}>
+              <b>{c.no}</b> {c.ko}
             </button>
           ))}
         </div>
@@ -258,7 +282,9 @@ export default function Catalogue({ images }: { images: Record<number, string> }
                 <tbody>
                   <tr>
                     <th>일반</th>
-                    <td>당일 2,400엔 · 예매 2,200엔</td>
+                    <td>
+                      <span>당일 2,400엔</span> <span>예매 2,200엔</span>
+                    </td>
                   </tr>
                   <tr>
                     <th>고교·전문·대학생</th>
@@ -316,7 +342,7 @@ export default function Catalogue({ images }: { images: Record<number, string> }
       </footer>
 
       {!openWork && !mapOpen && (
-        <button className="map-fab" onClick={openMap} aria-label="층별 안내도 열기">
+        <button className="map-fab" data-mini={fabMini || undefined} onClick={openMap} aria-label="층별 안내도 열기">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
             <path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Z M9 4v13.5 M15 6.5V20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
           </svg>

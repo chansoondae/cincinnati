@@ -125,108 +125,112 @@ export default function WorkSheet({ work: w, rate, autoNext, prevNo, nextNo, onC
           </div>
         </header>
 
-        <ArtImage w={w} />
+        <div className="sheet-main">
+          <ArtImage w={w} />
 
-        <div className="sheet-no">
-          {pad(w.no)}
-          {w.highlight && <span className="sheet-hl">★ 주요작</span>}
-        </div>
-        <h2 className="sheet-title">{w.titleKo}</h2>
-        <p className="sheet-title-en">{w.title}</p>
-        <p className="sheet-title-ja" lang="ja">
-          {w.titleJa}
-        </p>
-
-        <p className="sheet-artist">
-          {w.artistKo}
-          <span>{w.artist}</span>
-        </p>
-
-        <section className={`docent ${w.highlight ? "hl" : ""} ${speech.speaking ? "reading" : ""}`} aria-label="도슨트 해설">
-          <div className="docent-head">
-            <h3>도슨트</h3>
-            {speech.speaking && speech.pos ? (
-              <span className="docent-now" aria-live="polite">
-                <i aria-hidden />
-                듣는 중 · {rate.toFixed(1)}×
-              </span>
-            ) : speech.supported ? (
-              <span className="docent-hint">아래 ▶ 버튼으로 들어 보세요</span>
-            ) : null}
-          </div>
-          {w.docent.script.map((p, i) => (
-            <p key={i} data-k={`s${i}`} className={speech.active === `s${i}` ? "speaking" : undefined}>
-              {p}
+          <div className="sheet-body">
+            <div className="sheet-no">
+              {pad(w.no)}
+              {w.highlight && <span className="sheet-hl">★ 주요작</span>}
+            </div>
+            <h2 className="sheet-title">{w.titleKo}</h2>
+            <p className="sheet-title-en">{w.title}</p>
+            <p className="sheet-title-ja" lang="ja">
+              {w.titleJa}
             </p>
-          ))}
-          <div className="look">
-            <h4 data-k="lookhead" className={speech.active === "lookhead" ? "speaking" : undefined}>
-              이렇게 보세요
-            </h4>
-            <ul>
-              {w.docent.look.map((l, i) => (
-                <li key={i} data-k={`l${i}`} className={speech.active === `l${i}` ? "speaking" : undefined}>
-                  {l}
-                </li>
+
+            <p className="sheet-artist">
+              {w.artistKo}
+              <span>{w.artist}</span>
+            </p>
+
+            <section className={`docent ${w.highlight ? "hl" : ""} ${speech.speaking ? "reading" : ""}`} aria-label="도슨트 해설">
+              <div className="docent-head">
+                <h3>도슨트</h3>
+                {speech.speaking && speech.pos ? (
+                  <span className="docent-now" aria-live="polite">
+                    <i aria-hidden />
+                    듣는 중 · {rate.toFixed(1)}×
+                  </span>
+                ) : speech.supported ? (
+                  <span className="docent-hint">아래 ▶ 버튼으로 들어 보세요</span>
+                ) : null}
+              </div>
+              {w.docent.script.map((p, i) => (
+                <p key={i} data-k={`s${i}`} className={speech.active === `s${i}` ? "speaking" : undefined}>
+                  {p}
+                </p>
               ))}
-            </ul>
-          </div>
-        </section>
+              <div className="look">
+                <h4 data-k="lookhead" className={speech.active === "lookhead" ? "speaking" : undefined}>
+                  이렇게 보세요
+                </h4>
+                <ul>
+                  {w.docent.look.map((l, i) => (
+                    <li key={i} data-k={`l${i}`} className={speech.active === `l${i}` ? "speaking" : undefined}>
+                      {l}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
 
-        <dl className="sheet-facts">
-          <div>
-            <dt>제작연도</dt>
-            <dd>{w.year}</dd>
-          </div>
-          <div>
-            <dt>기법·재료</dt>
-            <dd>
-              {w.mediumKo}
-              <small>{w.medium}</small>
-            </dd>
-          </div>
-          <div>
-            <dt>크기</dt>
-            <dd>
-              {w.size} cm<small>{w.size.split("×").length === 3 ? "높이 × 너비 × 깊이" : "세로 × 가로"}</small>
-            </dd>
-          </div>
-        </dl>
+            <dl className="sheet-facts">
+              <div>
+                <dt>제작연도</dt>
+                <dd>{w.year}</dd>
+              </div>
+              <div>
+                <dt>기법·재료</dt>
+                <dd>
+                  {w.mediumKo}
+                  <small>{w.medium}</small>
+                </dd>
+              </div>
+              <div>
+                <dt>크기</dt>
+                <dd>
+                  {w.size} cm<small>{w.size.split("×").length === 3 ? "높이 × 너비 × 깊이" : "세로 × 가로"}</small>
+                </dd>
+              </div>
+            </dl>
 
-        <SizeCompare size={w.size} sculpture={w.size.split("×").length === 3} />
+            <SizeCompare size={w.size} sculpture={w.size.split("×").length === 3} />
 
-        {/* 오디오 도슨트 플레이어: 이전 · 듣기 · 다음 (창 아래에 고정) */}
-        <nav className="dock" aria-label="오디오 도슨트">
-          <div className="dock-bar">
-            {speech.speaking && <i className="dock-prog" style={{ width: `${progress}%` }} aria-hidden />}
-            <button className="dock-side" onClick={onPrev} disabled={!onPrev} aria-label={prevNo ? `이전 작품 ${pad(prevNo)}` : "이전 작품"}>
-              <span className="ds-btn">
-                <SkipIcon dir="prev" />
-              </span>
-              <span className="ds-lbl">
-                이전 {prevNo && <em>{pad(prevNo)}</em>}
-              </span>
-            </button>
-            <button
-              className={`dock-play ${speech.speaking ? "on" : ""}`}
-              onClick={toggle}
-              disabled={!speech.supported}
-              aria-pressed={speech.speaking}
-              aria-label={speech.speaking ? "도슨트 멈추기" : "도슨트 듣기"}
-            >
-              <span className="disc">{speech.speaking ? <PauseIcon /> : <PlayIcon />}</span>
-              <span className="lbl">{!speech.supported ? "음성 미지원" : speech.speaking ? "멈추기" : "도슨트 듣기"}</span>
-            </button>
-            <button className="dock-side" onClick={onNext} disabled={!onNext} aria-label={nextNo ? `다음 작품 ${pad(nextNo)}` : "다음 작품"}>
-              <span className="ds-btn">
-                <SkipIcon dir="next" />
-              </span>
-              <span className="ds-lbl">
-                다음 {nextNo && <em>{pad(nextNo)}</em>}
-              </span>
-            </button>
+            {/* 오디오 도슨트 플레이어: 이전 · 듣기 · 다음 (창 아래에 고정) */}
+            <nav className="dock" aria-label="오디오 도슨트">
+              <div className="dock-bar">
+                {speech.speaking && <i className="dock-prog" style={{ width: `${progress}%` }} aria-hidden />}
+                <button className="dock-side" onClick={onPrev} disabled={!onPrev} aria-label={prevNo ? `이전 작품 ${pad(prevNo)}` : "이전 작품"}>
+                  <span className="ds-btn">
+                    <SkipIcon dir="prev" />
+                  </span>
+                  <span className="ds-lbl">
+                    이전 {prevNo && <em>{pad(prevNo)}</em>}
+                  </span>
+                </button>
+                <button
+                  className={`dock-play ${speech.speaking ? "on" : ""}`}
+                  onClick={toggle}
+                  disabled={!speech.supported}
+                  aria-pressed={speech.speaking}
+                  aria-label={speech.speaking ? "도슨트 멈추기" : "도슨트 듣기"}
+                >
+                  <span className="disc">{speech.speaking ? <PauseIcon /> : <PlayIcon />}</span>
+                  <span className="lbl">{!speech.supported ? "음성 미지원" : speech.speaking ? "멈추기" : "도슨트 듣기"}</span>
+                </button>
+                <button className="dock-side" onClick={onNext} disabled={!onNext} aria-label={nextNo ? `다음 작품 ${pad(nextNo)}` : "다음 작품"}>
+                  <span className="ds-btn">
+                    <SkipIcon dir="next" />
+                  </span>
+                  <span className="ds-lbl">
+                    다음 {nextNo && <em>{pad(nextNo)}</em>}
+                  </span>
+                </button>
+              </div>
+            </nav>
           </div>
-        </nav>
+        </div>
       </div>
     </div>
   );
