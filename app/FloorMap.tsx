@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useFocusTrap } from "./useFocusTrap";
 import { sections } from "./data";
 
 const ROUTE = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩"];
@@ -34,6 +35,10 @@ export default function FloorMapSheet({ current, onJump, onClose }: Props) {
   const initial = sections.find((s) => s.id === current)?.floor ?? "2F";
   const [floor, setFloor] = useState<"2F" | "1F">(initial);
   const list = sections.filter((s) => s.floor === floor);
+  const panel = useRef<HTMLDivElement>(null);
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  useFocusTrap(panel);
+  useEffect(() => closeBtn.current?.focus({ preventScroll: true }), []);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -49,7 +54,7 @@ export default function FloorMapSheet({ current, onJump, onClose }: Props) {
   return (
     <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label="층별 안내도">
       <div className="sheet-backdrop" onClick={onClose} />
-      <div className="sheet map-sheet">
+      <div className="sheet map-sheet" ref={panel}>
         {/* 머리: 스크롤해도 위에 고정 — 작품 창과 같은 방식 */}
         <header className="sheet-top">
           <div className="sheet-grip" aria-hidden />
@@ -57,7 +62,7 @@ export default function FloorMapSheet({ current, onJump, onClose }: Props) {
             <h2 className="map-title">
               층별 안내도 <em>Floor Map</em>
             </h2>
-            <button className="sheet-icon sheet-close" onClick={onClose} aria-label="닫기">
+            <button ref={closeBtn} className="sheet-icon sheet-close" onClick={onClose} aria-label="닫기">
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
                 <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
               </svg>

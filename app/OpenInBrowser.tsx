@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useFocusTrap } from "./useFocusTrap";
 
 /** 앱 안의 브라우저(카카오톡·인스타그램·네이버 등)처럼 작품 이미지 미리 저장이나 음성 해설이 안 되는 브라우저로 열었을 때
  *  기본 브라우저(아이폰 Safari · 안드로이드 Chrome)로 옮길지, 그대로 볼지 고르는 가운데 창.
@@ -77,6 +78,8 @@ export default function OpenInBrowser({ env, onClose }: { env: BrowserEnv; onClo
   const [help, setHelp] = useState(false);
   const [copied, setCopied] = useState(false);
   const primary = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useFocusTrap(panel);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
@@ -128,7 +131,7 @@ export default function OpenInBrowser({ env, onClose }: { env: BrowserEnv; onClo
   return (
     <div className="ob-wrap">
       <div className="ob-backdrop" onClick={onClose} aria-hidden />
-      <div className="ob" role="dialog" aria-modal="true" aria-labelledby="ob-title" aria-describedby="ob-desc">
+      <div className="ob" ref={panel} role="dialog" aria-modal="true" aria-labelledby="ob-title" aria-describedby="ob-desc">
         {/* 지금 있는 곳 → 옮겨 갈 브라우저 */}
         <div className="ob-flow" aria-hidden>
           <span className="ob-node">

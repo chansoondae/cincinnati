@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExternalIcon, browserName, openLabel, type BrowserEnv } from "./OpenInBrowser";
 import { RATES, type FontSize, type Prefs } from "./prefs";
+import { useFocusTrap } from "./useFocusTrap";
 
 type Props = {
   prefs: Prefs;
@@ -19,6 +20,8 @@ type Props = {
  *  머리는 고정되고 내용만 스크롤. 머리를 아래로 끌면 닫힘 */
 export default function Settings({ prefs, onChange, images, env, onBrowser, onClose }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useFocusTrap(panel);
   const drag = useRef<{ y: number; dy: number } | null>(null);
   const [dy, setDy] = useState(0);
 
@@ -69,7 +72,7 @@ export default function Settings({ prefs, onChange, images, env, onBrowser, onCl
   return (
     <div className="bs-wrap" role="dialog" aria-modal="true" aria-label="설정">
       <div className="bs-backdrop" onClick={onClose} />
-      <div className="bs" data-drag={dy > 0 || undefined} style={dy ? { transform: `translateY(${dy}px)` } : undefined}>
+      <div className="bs" ref={panel} data-drag={dy > 0 || undefined} style={dy ? { transform: `translateY(${dy}px)` } : undefined}>
         <div className="bs-top" {...dragHandlers}>
           <div className="bs-grip" aria-hidden />
           <div className="bs-hd">

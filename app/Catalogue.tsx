@@ -87,7 +87,9 @@ export default function Catalogue({ images }: { images: Record<number, string> }
     if (n === null) return;
     // 창이 닫히고 스크롤 잠금이 풀린 뒤 이동
     const id = setTimeout(() => {
-      document.getElementById(`w-${n}`)?.scrollIntoView({ block: "center" });
+      const row = document.getElementById(`w-${n}`);
+      row?.scrollIntoView({ block: "center" });
+      row?.querySelector<HTMLElement>(".row-main")?.focus({ preventScroll: true });
       setFlashNo(n);
     }, 60);
     const off = setTimeout(() => setFlashNo(null), 2000);
@@ -173,11 +175,11 @@ export default function Catalogue({ images }: { images: Record<number, string> }
           </div>
           <div className="hero-meta">
             <div className="hero-date">
-              <span className="yr">2026</span>
+              <span className="yr">2026.</span>
               <b>10.10</b>
               <small>토</small>
               <span className="dash">–</span>
-              <span className="yr">2027</span>
+              <span className="yr">2027.</span>
               <b>1.10</b>
               <small>일</small>
             </div>
@@ -237,6 +239,24 @@ export default function Catalogue({ images }: { images: Record<number, string> }
             </button>
           ))}
         </div>
+        {(query.trim() || filter === "highlight") && (
+          <div className="toolbar-row result" role="status" aria-live="polite">
+            <span>
+              {query.trim() ? <>‘{query.trim()}’ </> : null}
+              {filter === "highlight" ? "★ 주요작 " : null}
+              {query.trim() ? "검색 결과 " : null}
+              <b>{visible.length}점</b>
+            </span>
+            <button
+              onClick={() => {
+                setQuery("");
+                setFilter("all");
+              }}
+            >
+              모두 보기
+            </button>
+          </div>
+        )}
       </nav>
 
       <main id="list">

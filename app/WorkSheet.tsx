@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { chapters, sections, type Work } from "./data";
 import { docentChunks } from "./speech";
 import { GearIcon } from "./Settings";
+import { useFocusTrap } from "./useFocusTrap";
 import { useSpeech } from "./useSpeech";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -28,6 +29,7 @@ export default function WorkSheet({ work: w, rate, autoNext, prevNo, nextNo, onC
   const sec = sections.find((s) => s.id === w.section)!;
   const ch = chapters.find((c) => c.no === sec.chapter)!;
   const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef);
   const touchX = useRef<{ x: number; y: number } | null>(null);
   const chunks = useMemo(() => docentChunks(w), [w]);
   const pendingPlay = useRef(false);
