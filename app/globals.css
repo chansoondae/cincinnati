@@ -438,11 +438,11 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 0 0 24px; }
 .map-fab { transition: padding 0.3s, gap 0.3s; }
 .map-fab:active { transform: scale(0.96); }
 @media (min-width: 760px) { .map-fab { right: max(24px, calc((100vw - var(--maxw)) / 2 - 90px)); } }
-.map-sheet { max-width: 720px; padding-top: 10px; }
+.map-sheet { max-width: 720px; }
 .map-sheet .sheet-head { justify-content: space-between; }
 .map-title { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.03em; }
 .map-title em { font-size: 12px; font-weight: 500; color: var(--ink-3); margin-left: 6px; letter-spacing: 0; }
-.map-sheet .map-lead { margin: 6px 0 14px; font-size: 13px; }
+.map-sheet .map-lead { margin: 12px 0 14px; font-size: 13px; }
 .map-sheet .route-list { grid-template-columns: 1fr; margin-top: 14px; }
 .map-sheet .route-list button { padding: 9px 10px; gap: 6px; }
 .map-sheet .rl-name { font-size: 14px; }

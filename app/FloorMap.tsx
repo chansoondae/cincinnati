@@ -50,17 +50,20 @@ export default function FloorMapSheet({ current, onJump, onClose }: Props) {
     <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label="층별 안내도">
       <div className="sheet-backdrop" onClick={onClose} />
       <div className="sheet map-sheet">
-        <div className="sheet-grip" aria-hidden />
-        <div className="sheet-head">
-          <h2 className="map-title">
-            층별 안내도 <em>Floor Map</em>
-          </h2>
-          <button className="sheet-icon sheet-close" onClick={onClose} aria-label="닫기">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
-              <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-            </svg>
-          </button>
-        </div>
+        {/* 머리: 스크롤해도 위에 고정 — 작품 창과 같은 방식 */}
+        <header className="sheet-top">
+          <div className="sheet-grip" aria-hidden />
+          <div className="sheet-head">
+            <h2 className="map-title">
+              층별 안내도 <em>Floor Map</em>
+            </h2>
+            <button className="sheet-icon sheet-close" onClick={onClose} aria-label="닫기">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+                <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
+        </header>
         <p className="map-lead">
           <b>2층 서장</b>에서 시작해 계단으로 내려가 <b>1층 모더니즘</b>에서 끝나요. 방 번호를 누르면 해당 작품 목록으로 이동합니다.
         </p>
