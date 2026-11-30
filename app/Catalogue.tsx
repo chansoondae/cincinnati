@@ -38,9 +38,11 @@ export default function Catalogue({ images }: { images: Record<number, string> }
   useEffect(() => {
     setPrefs(loadPrefs());
     const force = new URLSearchParams(location.search).has("inapp");
-    const env = detectBrowser() ?? (force ? { os: "ios" as const, app: "카카오톡", canOffline: false, canSpeak: true } : null);
+    const env = detectBrowser() ?? (force ? { os: "android" as const, app: "카카오톡", canOffline: false, canSpeak: true } : null);
     if (!env) return;
     setBrowserEnv(env);
+    // 아이폰은 앱 안 브라우저에서도 대부분 잘 되므로 먼저 묻지 않음 (설정의 저장 안내만 남김)
+    if (env.os !== "android") return;
     let asked = false;
     try {
       asked = !!sessionStorage.getItem("cin-browser-ask");
