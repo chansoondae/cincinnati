@@ -128,15 +128,49 @@ export default function Catalogue({ images }: { images: Record<number, string> }
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  /* 툴바: 검색 줄은 늘 고정. 칩·결과 줄은 아래에 매달려 있다가, 아래로 읽어 내려가면 위로 숨음 (검색·필터 중에는 그대로).
+     툴바 높이를 CSS 변수(--tb, --tbx)로 알려 줘서 섹션 띠가 그 바로 아래에 붙음 */
+  const toolbarRef = useRef<HTMLElement>(null);
+  const extRef = useRef<HTMLDivElement>(null);
+  const filtering = !!query.trim() || filter === "highlight";
+  const compactBar = fabMini && !filtering;
+  useEffect(() => {
+    const bar = toolbarRef.current;
+    const ext = extRef.current;
+    if (!bar || !ext) return;
+    const root = document.documentElement.style;
+    const ro = new ResizeObserver(() => {
+      root.setProperty("--tb", `${bar.offsetHeight}px`);
+      root.setProperty("--tbx", `${ext.offsetHeight}px`);
+    });
+    ro.observe(bar);
+    ro.observe(ext);
+    return () => ro.disconnect();
+  }, []);
+  const barBottom = () => toolbarRef.current?.getBoundingClientRect().bottom ?? 0;
+
+  /* 칩 줄: 오른쪽에 더 있으면 끝을 흐리게 */
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const [chipsMore, setChipsMore] = useState(false);
+  const checkChips = useCallback(() => {
+    const el = chipsRef.current;
+    if (el) setChipsMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+  useEffect(() => {
+    checkChips();
+    window.addEventListener("resize", checkChips);
+    return () => window.removeEventListener("resize", checkChips);
+  }, [checkChips]);
+
   // 안내도를 여는 순간, 목록에서 지금 보고 있는 섹션을 계산해 강조
   const openMap = () => {
     let cur: string | null = null;
     for (const el of document.querySelectorAll<HTMLElement>(".sub[id^='sec-']")) {
-      if (el.getBoundingClientRect().top <= 180) cur = el.id.slice(4);
+      if (el.getBoundingClientRect().top <= barBottom() + 60) cur = el.id.slice(4);
       else break;
     }
     const list = document.getElementById("list");
-    if (list && list.getBoundingClientRect().bottom < 180) cur = null; // 목록 아래(관람 안내)까지 내려온 경우
+    if (list && list.getBoundingClientRect().bottom < barBottom() + 60) cur = null; // 목록 아래(관람 안내)까지 내려온 경우
     setCurrentSec(cur);
     open({ no: null, layer: "map" });
   };
@@ -182,18 +216,24 @@ export default function Catalogue({ images }: { images: Record<number, string> }
           </div>
           <div className="hero-meta">
             <div className="hero-date">
-              <span className="yr">2026.</span>
-              <b>10.10</b>
-              <small>토</small>
+              <span className="d">
+                <span className="yr">2026.</span>
+                <b>10.10</b>
+                <small>토</small>
+              </span>
               <span className="dash">–</span>
-              <span className="yr">2027.</span>
-              <b>1.10</b>
-              <small>일</small>
+              <span className="d">
+                <span className="yr">2027.</span>
+                <b>1.10</b>
+                <small>일</small>
+              </span>
             </div>
             <p className="hero-venue">
               {exhibition.venueKo} <span lang="ja">{exhibition.venueJa}</span>
             </p>
-            <p className="hero-tag">고흐 최만년의 걸작, 일본에 오다 · 84점 중 81점 일본 첫 공개</p>
+            <p className="hero-tag">
+              <span>고흐 최만년의 걸작, 일본에 오다 ·</span> <span>84점 중 81점 일본 첫 공개</span>
+            </p>
             <div className="hero-cta">
               <button className="btn-lime" onClick={() => go("list")}>작품 목록 보기</button>
               <button className="btn-ghost" onClick={openMap}>층별 안내도</button>
@@ -203,7 +243,7 @@ export default function Catalogue({ images }: { images: Record<number, string> }
       </header>
 
       {/* ───────── STICKY TOOLBAR ───────── */}
-      <nav className="toolbar" aria-label="작품 목록 도구">
+      <nav className="toolbar" ref={toolbarRef} data-compact={compactBar || undefined} aria-label="작품 목록 도구">
         <div className="toolbar-row">
           <label className="search">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
@@ -213,7 +253,7 @@ export default function Catalogue({ images }: { images: Record<number, string> }
             <input
               type="search"
               inputMode="search"
-              placeholder="작가·작품명·번호 검색 (예: 고흐, 46)"
+              placeholder="작가·작품명·번호"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="작품 검색"
@@ -223,7 +263,8 @@ export default function Catalogue({ images }: { images: Record<number, string> }
             <GearIcon size={20} />
           </button>
         </div>
-        <div className="toolbar-row chips">
+        <div className="toolbar-ext" ref={extRef}>
+        <div className="toolbar-row chips" ref={chipsRef} data-more={chipsMore || undefined} onScroll={checkChips}>
           {(
             [
               ["all", "전체"],
@@ -264,6 +305,7 @@ export default function Catalogue({ images }: { images: Record<number, string> }
             </button>
           </div>
         )}
+        </div>
       </nav>
 
       <main id="list">
@@ -298,6 +340,9 @@ export default function Catalogue({ images }: { images: Record<number, string> }
                   <div key={s.id} id={`sec-${s.id}`} className="sub">
                     <div className="sub-band">
                       <h3>
+                        <span className="sub-ch">
+                          {c.no} {c.ko} ›
+                        </span>
                         {s.ko} <em>{s.en}</em>
                       </h3>
                       <span className="sub-meta">

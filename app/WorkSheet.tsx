@@ -78,6 +78,22 @@ export default function WorkSheet({ work: w, rate, autoNext, prevNo, nextNo, onC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rate]);
 
+  /* 머리의 번호·제목: 본문의 큰 제목이 머리 뒤로 사라지면 나타남 (처음에는 분류만 보여 제목이 두 번 보이지 않게) */
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [titleOut, setTitleOut] = useState(false);
+  useEffect(() => {
+    const root = panelRef.current;
+    const el = titleRef.current;
+    if (!root || !el) return;
+    const head = root.querySelector<HTMLElement>(".sheet-top")?.offsetHeight ?? 70;
+    const io = new IntersectionObserver(([e]) => setTitleOut(!e.isIntersecting && e.boundingClientRect.top < e.rootBounds!.top + head), {
+      root,
+      rootMargin: `-${head}px 0px 0px 0px`,
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [w.no]);
+
   /* 읽고 있는 문단을 창 가운데로 */
   useEffect(() => {
     if (!speech.active || speech.active === "title") return;
@@ -144,13 +160,18 @@ export default function WorkSheet({ work: w, rate, autoNext, prevNo, nextNo, onC
         <header className="sheet-top">
           <div className="sheet-grip" aria-hidden />
           <div className="sheet-head">
-            <div className="sheet-head-text">
-              <span className="sheet-crumb">
+            <div className="sheet-head-text" data-out={titleOut || undefined}>
+              <span className="sh-a" aria-hidden={titleOut || undefined}>
                 {ch.no} {ch.ko} › {sec.ko} · <b>{sec.floor}</b>
               </span>
-              <span className="sheet-head-title">
-                <em>{pad(w.no)}</em>
-                {w.titleKo}
+              <span className="sh-b" aria-hidden={!titleOut || undefined}>
+                <span className="sheet-crumb">
+                  {ch.no} {ch.ko} › {sec.ko} · <b>{sec.floor}</b>
+                </span>
+                <span className="sheet-head-title">
+                  <em>{pad(w.no)}</em>
+                  {w.titleKo}
+                </span>
               </span>
             </div>
             <button className="sheet-icon" onClick={share} aria-label="이 작품 공유">
@@ -180,7 +201,9 @@ export default function WorkSheet({ work: w, rate, autoNext, prevNo, nextNo, onC
               {pad(w.no)}
               {w.highlight && <span className="sheet-hl">★ 주요작</span>}
             </div>
-            <h2 className="sheet-title">{w.titleKo}</h2>
+            <h2 className="sheet-title" ref={titleRef}>
+                {w.titleKo}
+              </h2>
             <p className="sheet-title-en">{w.title}</p>
             <p className="sheet-title-ja" lang="ja">
               {w.titleJa}
