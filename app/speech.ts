@@ -19,12 +19,14 @@ export function toSpeech(text: string) {
     .trim();
 }
 
-/** 문장 단위로 쪼갬 — 크롬은 한 번에 15초 넘게 읽으면 중간에 끊기는 버그가 있음 */
+/** 문장 단위로 쪼갬 — 크롬은 한 번에 15초 넘게 읽으면 중간에 끊기는 버그가 있음.
+ *  정규식 뒤돌아보기(lookbehind)는 쓰지 않음: iOS 16.3 이하 Safari에서는 문법 오류로 스크립트 전체가 멈춤 */
 export function splitSentences(text: string) {
-  return text
-    .split(/(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  // 문장부호 뒤에 띄어쓰기가 있을 때만 나눔 (18.4 · ca. 1916 같은 숫자는 그대로). 나눈 부호는 앞 문장에 다시 붙임
+  const parts = text.split(/([.!?]+["'”’)]*)\s+/);
+  const out: string[] = [];
+  for (let i = 0; i < parts.length; i += 2) out.push((parts[i] + (parts[i + 1] ?? "")).trim());
+  return out.filter(Boolean);
 }
 
 export type SpeechChunk = { key: string; text: string };
@@ -38,8 +40,15 @@ export function docentChunks(w: { no: number; artistKo: string; titleKo: string;
   return out;
 }
 
-/** 자연스러운 고품질 한국어 음성을 우선 선택 */
+/** 아이폰·아이패드 (iOS의 Chrome도 Safari와 같은 음성 엔진) */
+export const isIOS = () =>
+  typeof navigator !== "undefined" &&
+  (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+
+/** 자연스러운 고품질 한국어 음성을 우선 선택.
+ *  iOS에서는 고르지 않고 기기 기본 한국어 음성(유나)에 맡김: 내려받지 않은 고품질 음성을 지정하면 소리 없이 지나가는 경우가 있음 */
 export function pickKoreanVoice(voices: SpeechSynthesisVoice[]) {
+  if (isIOS()) return undefined;
   const ko = voices.filter((v) => v.lang.replace("_", "-").toLowerCase().startsWith("ko"));
   return (
     ko.find((v) => /yuna|sora|siri|premium|enhanced|natural|neural|google/i.test(v.name)) ??

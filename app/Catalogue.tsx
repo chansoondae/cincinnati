@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chapters, exhibition, sections, works as baseWorks, type Work } from "./data";
 import FloorMapSheet from "./FloorMap";
 import OpenInBrowser, { detectBrowser, type BrowserEnv } from "./OpenInBrowser";
-import { DEFAULT_PREFS, applyFont, loadPrefs, savePrefs, type Prefs } from "./prefs";
+import { DEFAULT_PREFS, applyFont, applyTheme, loadPrefs, savePrefs, type Prefs } from "./prefs";
 import Settings, { GearIcon } from "./Settings";
 import { useView } from "./useView";
 import WorkSheet from "./WorkSheet";
@@ -55,6 +55,13 @@ export default function Catalogue({ images }: { images: Record<number, string> }
       sessionStorage.setItem("cin-browser-ask", "1");
     } catch {}
   }, []);
+  const [prefsReady, setPrefsReady] = useState(false);
+  useEffect(() => setPrefsReady(true), []);
+  // 화면 모드 적용 (첫 화면은 layout.tsx 스크립트가 이미 적용함 → 불러온 뒤부터 따라감)
+  useEffect(() => {
+    if (!prefsReady) return;
+    return applyTheme(prefs.theme);
+  }, [prefs.theme, prefsReady]);
   const changePrefs = (p: Prefs) => {
     setPrefs(p);
     savePrefs(p);

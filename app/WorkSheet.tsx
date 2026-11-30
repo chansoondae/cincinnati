@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chapters, sections, type Work } from "./data";
-import { docentChunks } from "./speech";
+import { docentChunks, isIOS } from "./speech";
 import { GearIcon } from "./Settings";
 import { useFocusTrap } from "./useFocusTrap";
 import { useSpeech } from "./useSpeech";
@@ -85,7 +85,14 @@ export default function WorkSheet({ work: w, rate, autoNext, prevNo, nextNo, onC
   }, [speech.active]);
 
   /* 공유: 휴대폰 기본 공유 창, 없으면 링크 복사 */
-  const [copied, setCopied] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const flash = (msg: string, ms = 1800) => {
+    clearTimeout(toastTimer.current);
+    setToast(msg);
+    toastTimer.current = setTimeout(() => setToast(null), ms);
+  };
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
   const share = async () => {
     const url = `${location.origin}${location.pathname}#${w.no}`;
     if (navigator.share) {
@@ -96,14 +103,23 @@ export default function WorkSheet({ work: w, rate, autoNext, prevNo, nextNo, onC
     }
     try {
       await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      flash("링크를 복사했어요");
     } catch {
       window.prompt("이 작품 링크", url);
     }
   };
 
-  const toggle = () => (speech.speaking ? speech.stop() : speech.play(chunks, 0, rate));
+  const toggle = () => {
+    if (speech.speaking) return speech.stop();
+    speech.play(chunks, 0, rate); // iOS: 버튼을 누른 이 호출 안에서 바로 읽기 시작해야 소리가 남
+    // 아이폰은 무음 모드(벨소리 스위치)면 음성도 나오지 않음 → 처음 들을 때 한 번 안내
+    try {
+      if (isIOS() && !sessionStorage.getItem("cin-ios-sound")) {
+        sessionStorage.setItem("cin-ios-sound", "1");
+        flash("소리가 안 들리면 무음 모드를 끄고 음량을 올려 주세요", 5000);
+      }
+    } catch {}
+  };
   const progress = speech.pos ? ((speech.pos.i + 1) / speech.pos.n) * 100 : 0;
 
   return (
@@ -149,9 +165,9 @@ export default function WorkSheet({ work: w, rate, autoNext, prevNo, nextNo, onC
               </svg>
             </button>
           </div>
-          {copied && (
+          {toast && (
             <p className="sheet-toast" role="status">
-              링크를 복사했어요
+              {toast}
             </p>
           )}
         </header>

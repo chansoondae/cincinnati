@@ -47,8 +47,9 @@ export function useSpeech(onDone?: () => void) {
       if (!("speechSynthesis" in window) || chunks.length === 0) return;
       const synth = window.speechSynthesis;
       const id = ++runId.current;
+      // 주의: 여기서 synth.resume()을 부르지 않음 — iOS Safari·Chrome에서 그 뒤의 speak()가 소리 없이 무시되는 원인
+      // 또 첫 speak()는 버튼을 누른 그 순간(같은 호출 안)에 불러야 iOS가 소리를 허용함 → 지연 없이 바로 읽기 시작
       synth.cancel();
-      synth.resume(); // 일부 브라우저에서 일시정지 상태로 굳는 문제 방지
       if (!voice.current) voice.current = pickKoreanVoice(synth.getVoices());
 
       const speakAt = (i: number) => {
@@ -72,9 +73,9 @@ export function useSpeech(onDone?: () => void) {
         u.onerror = (e) => {
           if (id !== runId.current) return;
           if (e.error === "interrupted" || e.error === "canceled") return; // 다른 재생이 끼어듦
-          // 문장 하나만 실패한 경우는 건너뛰고, 엔진 자체를 못 쓰는 경우는 멈춤
-          if (e.error === "synthesis-failed" || e.error === "text-too-long") speakAt(i + 1);
-          else stop();
+          // 브라우저가 소리 내기를 막음(버튼을 누르지 않은 자동 재생 등) → 멈춤. 나머지 오류는 그 문장만 건너뜀
+          if (e.error === "not-allowed") stop();
+          else speakAt(i + 1);
         };
         current.current = u;
         synth.speak(u);

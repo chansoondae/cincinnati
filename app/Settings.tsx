@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExternalIcon, browserName, openLabel, type BrowserEnv } from "./OpenInBrowser";
-import { RATES, type FontSize, type Prefs } from "./prefs";
+import { RATES, type FontSize, type Prefs, type Theme } from "./prefs";
 import { useFocusTrap } from "./useFocusTrap";
 
 type Props = {
@@ -110,6 +110,25 @@ export default function Settings({ prefs, onChange, images, env, onBrowser, onCl
           </label>
 
           <p className="bs-sec">화면</p>
+          <div className="bs-row">
+            <div className="bs-label">
+              <b>화면 모드</b>
+              <span>어두운 전시실에서는 ‘어둡게’가 눈이 편합니다.</span>
+            </div>
+            <div className="seg" role="radiogroup" aria-label="화면 모드">
+              {(
+                [
+                  ["system", "기기 설정"],
+                  ["light", "밝게"],
+                  ["dark", "어둡게"],
+                ] as [Theme, string][]
+              ).map(([v, label]) => (
+                <button key={v} role="radio" aria-checked={prefs.theme === v} onClick={() => set({ theme: v })}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="bs-row">
             <div className="bs-label">
               <b>글자 크기</b>

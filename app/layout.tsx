@@ -46,10 +46,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ko" className={`${sans.variable} ${serif.variable}`} suppressHydrationWarning>
       <head>
-        {/* 글자 크기 설정을 첫 화면에 먼저 적용 (app/prefs.ts와 같은 키) */}
+        {/* 글자 크기·화면 모드 설정을 첫 화면에 먼저 적용해 깜빡임을 막음 (app/prefs.ts와 같은 키) */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var f=localStorage.getItem('cin-font');if(f==='l'||f==='xl')document.documentElement.dataset.font=f}catch(e){}`,
+            __html: `try{var d=document.documentElement,f=localStorage.getItem('cin-font'),t=localStorage.getItem('cin-theme');if(f==='l'||f==='xl')d.dataset.font=f;d.dataset.theme=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}catch(e){}`,
           }}
         />
       </head>
