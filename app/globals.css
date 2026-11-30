@@ -646,3 +646,75 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 0 0 24px; }
   .sheet-body { padding-top: 6px; }
   .sheet-body .dock { margin: 20px -20px 0 0; padding-left: 0; }
 }
+
+/* ───────── 작품 이미지 → 크게 보기 버튼 ───────── */
+.art-btn { position: relative; display: block; cursor: zoom-in; border-radius: 2px; }
+.art-zoom {
+  position: absolute; right: 8px; bottom: 8px;
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  background: rgba(20, 20, 20, 0.6); color: #fff;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.art-btn:active img { transform: scale(0.99); }
+
+/* 공유: 링크 복사 알림 (머리 바로 아래) */
+.sheet-toast {
+  position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%);
+  margin: 0; padding: 7px 14px; border-radius: 999px;
+  background: var(--ink); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap;
+  animation: fade 0.2s ease;
+}
+
+/* 작품 창을 닫으면 보던 작품을 목록에서 잠깐 강조 */
+.row.is-flash { animation: rowFlash 2s ease; }
+@keyframes rowFlash { 0%, 40% { background: var(--lime-soft); } 100% { background: transparent; } }
+
+/* ───────── 이어서 보기 (다음 방문 때, 왼쪽 아래) ───────── */
+.resume {
+  position: fixed; z-index: 40; left: 16px; bottom: calc(18px + var(--safe-b));
+  max-width: min(calc(100% - 140px), 340px);
+  display: flex; align-items: center; gap: 2px;
+  padding: 5px 5px 5px 5px; border-radius: 16px;
+  background: var(--ink); color: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  animation: up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.resume-go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 2px 6px 2px 2px; text-align: left; }
+.resume-go img { flex: none; width: 40px; height: 40px; object-fit: cover; border-radius: 10px; }
+.resume-go span { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.resume-go small { font-size: 11px; font-weight: 700; color: var(--lime); }
+.resume-go b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.resume-x { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: #aaa; }
+.resume-x:active, .resume-go:active { opacity: 0.7; }
+
+/* ───────── 크게 보기 (app/Zoom.tsx) ───────── */
+.zm { position: fixed; inset: 0; z-index: 80; background: #0d0d10; color: #fff; animation: fade 0.2s ease; }
+.zm-stage { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.zm-stage img {
+  max-width: calc(100% - 24px); max-height: calc(100% - 150px);
+  transform-origin: center; transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform; -webkit-user-drag: none;
+}
+.zm-stage img[data-live] { transition: none; }
+.zm-x {
+  position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px;
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14); color: #fff;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.zm-bar {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  display: flex; align-items: center; gap: 12px;
+  padding: 16px 20px calc(18px + var(--safe-b));
+  background: linear-gradient(0deg, rgba(13, 13, 16, 0.92), rgba(13, 13, 16, 0));
+  pointer-events: none;
+}
+.zm-cap { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.zm-cap b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zm-cap small { font-size: 12.5px; color: rgba(255, 255, 255, 0.65); }
+.zm-reset { pointer-events: auto; flex: none; padding: 8px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); font-size: 13px; font-weight: 700; }
+.zm-hint {
+  position: absolute; left: 50%; top: calc(24px + env(safe-area-inset-top)); transform: translateX(-50%);
+  margin: 0; padding: 8px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.14);
+  font-size: 13px; white-space: nowrap; pointer-events: none; animation: fade 0.3s ease;
+}

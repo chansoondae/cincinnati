@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chapters, exhibition, sections, works as baseWorks, type Work } from "./data";
 import FloorMapSheet from "./FloorMap";
 import OpenInBrowser, { detectBrowser, type BrowserEnv } from "./OpenInBrowser";
 import { DEFAULT_PREFS, applyFont, loadPrefs, savePrefs, type Prefs } from "./prefs";
 import Settings, { GearIcon } from "./Settings";
+import { useView } from "./useView";
 import WorkSheet from "./WorkSheet";
+import Zoom from "./Zoom";
 
 type Filter = "all" | "highlight";
 
@@ -21,11 +23,14 @@ export default function Catalogue({ images }: { images: Record<number, string> }
   const works = useMemo(() => baseWorks.map((w) => ({ ...w, image: images[w.no] })), [images]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [openNo, setOpenNo] = useState<number | null>(null);
-  const [mapOpen, setMapOpen] = useState(false);
+  /** 열린 창은 주소(#61, #61-settings, #map …)와 함께 움직임 → 휴대폰 ‘뒤로’로 닫힘 (app/useView.ts) */
+  const { view, open, replace, close } = useView();
+  const openNo = view.no;
+  const mapOpen = view.layer === "map";
+  const settingsOpen = view.layer === "settings";
+  const zoomOpen = view.layer === "zoom" && view.no !== null;
   const [currentSec, setCurrentSec] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   /** 앱 안 브라우저 등 기능이 모자란 브라우저: 기본 브라우저로 열지 묻는 가운데 창. ?inapp=1 이면 데스크톱에서도 미리 보기 */
   const [browserEnv, setBrowserEnv] = useState<BrowserEnv | null>(null);
   const [browserAsk, setBrowserAsk] = useState(false);
@@ -55,7 +60,42 @@ export default function Catalogue({ images }: { images: Record<number, string> }
     savePrefs(p);
     applyFont(p.font);
   };
-  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const openSettings = () => open({ no: openNo, layer: "settings" });
+
+  /* 마지막으로 본 작품: 기기에 기억 → 다음 방문 때 ‘이어서 보기’. 작품 창을 닫으면 목록을 그 작품 위치로 옮겨 잠깐 강조 */
+  const [resume, setResume] = useState<number | null>(null);
+  const [flashNo, setFlashNo] = useState<number | null>(null);
+  const lastNo = useRef<number | null>(null);
+  useEffect(() => {
+    if (location.hash) return;
+    try {
+      const n = Number(localStorage.getItem("cin-last"));
+      if (n >= 1 && n <= baseWorks.length) setResume(n);
+    } catch {}
+  }, []);
+  useEffect(() => {
+    if (openNo !== null) {
+      lastNo.current = openNo;
+      setResume(null);
+      try {
+        localStorage.setItem("cin-last", String(openNo));
+      } catch {}
+      return;
+    }
+    const n = lastNo.current;
+    lastNo.current = null;
+    if (n === null) return;
+    // 창이 닫히고 스크롤 잠금이 풀린 뒤 이동
+    const id = setTimeout(() => {
+      document.getElementById(`w-${n}`)?.scrollIntoView({ block: "center" });
+      setFlashNo(n);
+    }, 60);
+    const off = setTimeout(() => setFlashNo(null), 2000);
+    return () => {
+      clearTimeout(id);
+      clearTimeout(off);
+    };
+  }, [openNo]);
 
   /** 안내도 버튼: 아래로 읽어 내려가면 아이콘만 남기고, 위로 올리거나 맨 위·맨 아래에서는 펼침 */
   const [fabMini, setFabMini] = useState(false);
@@ -89,7 +129,7 @@ export default function Catalogue({ images }: { images: Record<number, string> }
     const list = document.getElementById("list");
     if (list && list.getBoundingClientRect().bottom < 180) cur = null; // 목록 아래(관람 안내)까지 내려온 경우
     setCurrentSec(cur);
-    setMapOpen(true);
+    open({ no: null, layer: "map" });
   };
 
   const visible = useMemo(() => {
@@ -170,7 +210,7 @@ export default function Catalogue({ images }: { images: Record<number, string> }
               aria-label="작품 검색"
             />
           </label>
-          <button className="tool-btn" onClick={() => setSettingsOpen(true)} aria-label="설정 (듣기 속도 · 글자 크기 · 오프라인 저장)" aria-haspopup="dialog">
+          <button className="tool-btn" onClick={openSettings} aria-label="설정 (듣기 속도 · 글자 크기 · 오프라인 저장)" aria-haspopup="dialog">
             <GearIcon size={20} />
           </button>
         </div>
@@ -240,7 +280,7 @@ export default function Catalogue({ images }: { images: Record<number, string> }
                     </div>
                     <ol className="rows">
                       {list.map((w) => (
-                        <WorkRow key={w.no} w={w} onOpen={() => setOpenNo(w.no)} />
+                        <WorkRow key={w.no} w={w} flash={flashNo === w.no} onOpen={() => open({ no: w.no, layer: null })} />
                       ))}
                     </ol>
                   </div>
@@ -341,7 +381,26 @@ export default function Catalogue({ images }: { images: Record<number, string> }
         </p>
       </footer>
 
-      {!openWork && !mapOpen && (
+      {resume !== null && !openWork && !view.layer && (
+        <div className="resume" role="region" aria-label="이어서 보기">
+          <button className="resume-go" onClick={() => open({ no: resume, layer: null })}>
+            {images[resume] && <img src={images[resume]} alt="" />}
+            <span>
+              <small>이어서 보기</small>
+              <b>
+                {pad(resume)} {works[resume - 1].titleKo}
+              </b>
+            </span>
+          </button>
+          <button className="resume-x" onClick={() => setResume(null)} aria-label="이어서 보기 닫기">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden>
+              <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+      )}
+
+      {!openWork && !view.layer && (
         <button className="map-fab" data-mini={fabMini || undefined} onClick={openMap} aria-label="층별 안내도 열기">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
             <path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Z M9 4v13.5 M15 6.5V20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
@@ -353,15 +412,15 @@ export default function Catalogue({ images }: { images: Record<number, string> }
       {mapOpen && (
         <FloorMapSheet
           current={currentSec}
-          onClose={() => setMapOpen(false)}
+          onClose={close}
           onJump={(id) => {
-            setMapOpen(false);
+            close();
             if (!document.getElementById(`sec-${id}`)) {
               setQuery("");
               setFilter("all");
             }
             // 시트가 닫히고 스크롤 잠금이 풀린 뒤 이동 (멀리 이동하므로 즉시 스크롤)
-            setTimeout(() => go(`sec-${id}`, false), 50);
+            setTimeout(() => go(`sec-${id}`, false), 120);
           }}
         />
       )}
@@ -371,13 +430,24 @@ export default function Catalogue({ images }: { images: Record<number, string> }
           work={openWork}
           rate={prefs.rate}
           autoNext={prefs.autoNext}
-          covered={settingsOpen}
+          covered={settingsOpen || zoomOpen}
           prevNo={openIndex > 0 ? visible[openIndex - 1].no : undefined}
           nextNo={openIndex >= 0 && openIndex < visible.length - 1 ? visible[openIndex + 1].no : undefined}
-          onClose={() => setOpenNo(null)}
-          onSettings={() => setSettingsOpen(true)}
-          onPrev={openIndex > 0 ? () => setOpenNo(visible[openIndex - 1].no) : undefined}
-          onNext={openIndex >= 0 && openIndex < visible.length - 1 ? () => setOpenNo(visible[openIndex + 1].no) : undefined}
+          onClose={close}
+          onSettings={openSettings}
+          onZoom={() => open({ no: openWork.no, layer: "zoom" })}
+          onPrev={openIndex > 0 ? () => replace({ no: visible[openIndex - 1].no, layer: null }) : undefined}
+          onNext={openIndex >= 0 && openIndex < visible.length - 1 ? () => replace({ no: visible[openIndex + 1].no, layer: null }) : undefined}
+        />
+      )}
+
+      {zoomOpen && openWork?.image && (
+        <Zoom
+          src={openWork.image}
+          alt={`${openWork.artistKo} 〈${openWork.titleKo}〉`}
+          title={`${pad(openWork.no)} ${openWork.titleKo}`}
+          sub={`${openWork.artistKo} · ${openWork.year}`}
+          onClose={close}
         />
       )}
 
@@ -388,7 +458,7 @@ export default function Catalogue({ images }: { images: Record<number, string> }
           images={images}
           env={browserEnv}
           onBrowser={() => setBrowserAsk(true)}
-          onClose={closeSettings}
+          onClose={close}
         />
       )}
 
@@ -397,9 +467,9 @@ export default function Catalogue({ images }: { images: Record<number, string> }
   );
 }
 
-function WorkRow({ w, onOpen }: { w: Work; onOpen: () => void }) {
+function WorkRow({ w, flash, onOpen }: { w: Work; flash: boolean; onOpen: () => void }) {
   return (
-    <li className={`row ${w.highlight ? "is-hl" : ""}`}>
+    <li id={`w-${w.no}`} className={`row ${w.highlight ? "is-hl" : ""} ${flash ? "is-flash" : ""}`}>
       <button className="row-main" onClick={onOpen}>
         <span className="row-no">{pad(w.no)}</span>
         <span className={`row-thumb ${w.image ? "" : "none"}`} aria-hidden>

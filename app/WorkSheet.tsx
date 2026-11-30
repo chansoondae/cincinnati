@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { chapters, sections, type Work } from "./data";
 import { docentChunks } from "./speech";
 import { GearIcon } from "./Settings";
@@ -18,11 +18,13 @@ type Props = {
   onPrev?: () => void;
   onNext?: () => void;
   onSettings: () => void;
+  /** 작품 이미지를 크게 보기 */
+  onZoom: () => void;
   /** 설정 창이 위에 열려 있으면 키보드·스와이프를 받지 않음 */
   covered: boolean;
 };
 
-export default function WorkSheet({ work: w, rate, autoNext, prevNo, nextNo, onClose, onPrev, onNext, onSettings, covered }: Props) {
+export default function WorkSheet({ work: w, rate, autoNext, prevNo, nextNo, onClose, onPrev, onNext, onSettings, onZoom, covered }: Props) {
   const sec = sections.find((s) => s.id === w.section)!;
   const ch = chapters.find((c) => c.no === sec.chapter)!;
   const panelRef = useRef<HTMLDivElement>(null);
@@ -80,6 +82,25 @@ export default function WorkSheet({ work: w, rate, autoNext, prevNo, nextNo, onC
     panelRef.current?.querySelector<HTMLElement>(`[data-k="${speech.active}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [speech.active]);
 
+  /* 공유: 휴대폰 기본 공유 창, 없으면 링크 복사 */
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    const url = `${location.origin}${location.pathname}#${w.no}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `${w.titleKo} — ${w.artistKo}`, text: `신시내티 미술관전 ${pad(w.no)} 〈${w.titleKo}〉`, url });
+      } catch {}
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      window.prompt("이 작품 링크", url);
+    }
+  };
+
   const toggle = () => (speech.speaking ? speech.stop() : speech.play(chunks, 0, rate));
   const progress = speech.pos ? ((speech.pos.i + 1) / speech.pos.n) * 100 : 0;
 
@@ -114,6 +135,9 @@ export default function WorkSheet({ work: w, rate, autoNext, prevNo, nextNo, onC
                 {w.titleKo}
               </span>
             </div>
+            <button className="sheet-icon" onClick={share} aria-label="이 작품 공유">
+              <ShareIcon />
+            </button>
             <button className="sheet-icon" onClick={onSettings} aria-label="설정" aria-haspopup="dialog">
               <GearIcon size={19} />
             </button>
@@ -123,10 +147,15 @@ export default function WorkSheet({ work: w, rate, autoNext, prevNo, nextNo, onC
               </svg>
             </button>
           </div>
+          {copied && (
+            <p className="sheet-toast" role="status">
+              링크를 복사했어요
+            </p>
+          )}
         </header>
 
         <div className="sheet-main">
-          <ArtImage w={w} />
+          <ArtImage w={w} onZoom={onZoom} />
 
           <div className="sheet-body">
             <div className="sheet-no">
@@ -236,6 +265,12 @@ export default function WorkSheet({ work: w, rate, autoNext, prevNo, nextNo, onC
   );
 }
 
+const ShareIcon = () => (
+  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12" />
+  </svg>
+);
+
 /* 이전·다음 작품: 음악 플레이어의 ‘이전 곡/다음 곡’ 모양 (세모 + 막대). 이전은 좌우 반전 */
 const SkipIcon = ({ dir }: { dir: "prev" | "next" }) => (
   <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
@@ -298,13 +333,20 @@ function SizeCompare({ size, sculpture }: { size: string; sculpture: boolean }) 
   );
 }
 
-function ArtImage({ w }: { w: Work }) {
+function ArtImage({ w, onZoom }: { w: Work; onZoom: () => void }) {
   const search = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${w.artist} ${w.title} Cincinnati Art Museum`)}`;
   if (w.image) {
     return (
       <figure className="art">
         <div className="art-frame">
-          <img src={w.image} alt={`${w.artistKo} 〈${w.titleKo}〉`} loading="lazy" />
+          <button type="button" className="art-btn" onClick={onZoom} aria-label={`${w.artistKo} 〈${w.titleKo}〉 크게 보기`} aria-haspopup="dialog">
+            <img src={w.image} alt="" />
+            <span className="art-zoom" aria-hidden>
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 3.5h4.5V8M16.5 3.5 11.5 8.5M8 16.5H3.5V12M3.5 16.5l5-5" />
+              </svg>
+            </span>
+          </button>
         </div>
       </figure>
     );
