@@ -46,6 +46,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ko" className={`${sans.variable} ${serif.variable}`} suppressHydrationWarning>
       <head>
+        {/* 사이트 이전 — 서버 리디렉션(vercel.json)이 없는 곳에서도 새 주소로 보냄 */}
+        <meta httpEquiv="refresh" content="0; url=https://artdocent.co.kr/cincinnati-2026" />
+        <script
+          dangerouslySetInnerHTML={{ __html: `location.replace("https://artdocent.co.kr/cincinnati-2026")` }}
+        />
         {/* 글자 크기·화면 모드 설정을 첫 화면에 먼저 적용해 깜빡임을 막음 (app/prefs.ts와 같은 키) */}
         <script
           dangerouslySetInnerHTML={{

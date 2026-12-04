@@ -1,0 +1,9 @@
+{
+  "redirects": [
+    {
+      "source": "/((?!sw\\.js$).*)",
+      "destination": "https://artdocent.co.kr/cincinnati-2026",
+      "permanent": false
+    }
+  ]
+}
